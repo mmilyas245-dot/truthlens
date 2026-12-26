@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # CORS
-    frontend_url: str = "http://localhost:3000"
+    frontend_url: str = ""
     extra_cors_origins: str = ""  # comma separated, e.g. preview deployments
     cors_origin_regex: str = ""  # e.g. https://truthlens-.*\.vercel\.app
 
@@ -39,7 +39,12 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list[str]:
-        origins = [self.frontend_url.rstrip("/")]
+        if self.frontend_url.strip():
+            origins = [self.frontend_url.rstrip("/")]
+        elif self.app_env == "production":
+            origins = []
+        else:
+            origins = ["http://localhost:3000"]
         origins += [o.strip().rstrip("/") for o in self.extra_cors_origins.split(",") if o.strip()]
         return origins
 

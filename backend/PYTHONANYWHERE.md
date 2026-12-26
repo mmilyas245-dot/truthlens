@@ -39,6 +39,8 @@ The API's health check is `/health`. The three POST routes are `/api/v1/image/an
 
 The standard PythonAnywhere WSGI web app path cannot directly serve FastAPI. Native ASGI is the supported route documented by PythonAnywhere, but it remains experimental. The local Hugging Face Transformers/PyTorch path is intentionally not in `requirements.txt`, avoiding a multi-gigabyte install. `Organika/sdxl-detector` is listed by Hugging Face with an Inference API provider; remote calls still require a Hugging Face token and provider availability/quotas. The model card limits the detector's generality and specifies non-commercial use, so verify licensing for your use.
 
+PythonAnywhere free accounts currently list 100 CPU seconds, 512 MiB disk, one web app/worker, and a one-month expiry. Free outbound requests pass through an allowlist; Brave Search, Google APIs, and the Hugging Face inference endpoints are currently listed, but test each provider from the account. Paid plans have unrestricted outbound access. The connected `milyas1` account currently has its only web app at `milyas1.pythonanywhere.com` configured for CivicLens and marked expired. This deployment must not overwrite that app. Use a separate PythonAnywhere account/domain or knowingly migrate the existing app before creating TruthLens there.
+
 ## Deploy updates
 
 ```bash
