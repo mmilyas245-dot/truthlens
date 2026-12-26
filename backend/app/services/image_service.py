@@ -9,11 +9,9 @@ import re
 from functools import lru_cache
 from typing import Any, Protocol
 
-import cv2
 import httpx
-import numpy as np
 from fastapi.concurrency import run_in_threadpool
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
 
 from app.config import get_settings
 from app.schemas.image import ImageInfo, ImageResult
@@ -150,8 +148,10 @@ def extract_metadata(img: Image.Image) -> tuple[dict[str, str | int | float | No
 
 
 def _sharpness(rgb: Image.Image) -> float:
-    gray = cv2.cvtColor(np.asarray(rgb), cv2.COLOR_RGB2GRAY)
-    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    histogram = rgb.convert("L").filter(ImageFilter.FIND_EDGES).histogram()
+    count = sum(histogram)
+    mean = sum(level * amount for level, amount in enumerate(histogram)) / count
+    return sum((level - mean) ** 2 * amount for level, amount in enumerate(histogram)) / count
 
 
 def _ai_probability(preds: list[dict[str, Any]]) -> tuple[float, str]:
