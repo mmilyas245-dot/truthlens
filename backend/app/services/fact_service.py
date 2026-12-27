@@ -68,12 +68,23 @@ async def gemini_judge(claim: str) -> dict:
         return json.loads(response.text or "")
     except Exception as exc:  # SDK error classes differ across supported SDK versions.
         status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+        response = getattr(exc, "response", None)
+        status = status or getattr(response, "status_code", None)
+        try:
+            status = int(status)
+        except (TypeError, ValueError):
+            status = None
         logger.warning("gemini request failed: %s status=%s", type(exc).__name__, status)
         if status == 429:
             raise AppError(429, "gemini_rate_limited", "Gemini's current request quota was reached. Try again later.") from exc
         if status in (400, 401, 403, 404):
             raise AppError(503, "gemini_configuration_error",
                            "Gemini rejected the configured key or model. Check the private server settings.") from exc
+        if status == 503:
+            raise AppError(503, "gemini_temporarily_unavailable",
+                           "Gemini is temporarily unavailable. Please try again shortly.") from exc
+        if status == 504:
+            raise AppError(504, "gemini_timeout", "Gemini took too long to respond. Please try again.") from exc
         if isinstance(exc, (httpx.TimeoutException, TimeoutError)):
             raise AppError(504, "gemini_timeout", "Gemini took too long to respond. Please try again.") from exc
         raise AppError(502, "gemini_unavailable", "Gemini could not complete the analysis. Please try again later.") from exc
