@@ -38,8 +38,8 @@ Copy `backend/.env.example` to `backend/.env` for local use. Hosted secrets belo
 | Variable | Purpose |
 | --- | --- |
 | `GEMINI_API_KEY` | Google Gen AI SDK credential, backend only |
-| `GEMINI_MODEL` | Gemini model (default `gemini-2.5-flash`) |
-| `BRAVE_API_KEY` | Brave Search evidence retrieval |
+| `GEMINI_MODEL` | Gemini model (default `gemini-3.8-flash`) |
+| `BRAVE_API_KEY` | Optional Brave Search evidence retrieval; when absent, Gemini Google Search grounding is used |
 | `SAFE_BROWSING_API_KEY` | Google Safe Browsing URL lookup |
 | `FRONTEND_URL` | Exact allowed Vercel production origin |
 | `MAX_IMAGE_SIZE_MB` | Upload size limit (default 10) |
@@ -75,8 +75,9 @@ Redeploy after setting the variable. Then put the exact deployed Vercel origin i
 - `POST /api/v1/fact/check` (JSON `{ "claim": "..." }`)
 - `POST /api/v1/website/check` (JSON `{ "url": "..." }`)
 
-Fact checking retrieves Brave results and asks Gemini to compare only those results. Gemini citations are resolved against the retrieved source list; unknown IDs are dropped and uncited verdicts become insufficient evidence. Website checking never fetches the submitted URL. Image classification can use the Hugging Face remote provider to avoid installing PyTorch on PythonAnywhere; a missing token/provider produces an unavailable error, never a made-up result.
+Fact checking uses Brave results when `BRAVE_API_KEY` is configured. Otherwise, the backend uses Gemini's server-side Google Search grounding, which needs only `GEMINI_API_KEY`. Citations are built only from validated search metadata; missing or uncited evidence becomes insufficient evidence. Website checking uses Google Safe Browsing when configured and reports unavailable when its key is missing. Image classification can use the Hugging Face remote provider to avoid installing PyTorch on PythonAnywhere; a missing token/provider produces an unavailable error, never a made-up result.
 
 ## Operational notes
 
 The image model's published scope is limited and its model card specifies non-commercial use; confirm licensing and evaluate it on representative data before relying on it. The API uses in-memory rate limits, so limits are per process. Provider credentials and request bodies are not logged.
+
