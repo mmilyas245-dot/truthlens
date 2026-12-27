@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # External services (all optional: missing keys -> clear 503 / "unavailable")
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.8-flash"
     brave_api_key: str = ""
     safe_browsing_api_key: str = ""
     hf_api_token: str = ""
@@ -52,3 +52,4 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
