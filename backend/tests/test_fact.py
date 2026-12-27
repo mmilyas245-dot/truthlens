@@ -63,4 +63,34 @@ def test_invalid_key_is_sanitized(make_client, monkeypatch):
     assert "configured" not in response.text
 
 
+def test_gemini_503_is_returned_as_service_unavailable(make_client, monkeypatch):
+    client = make_client(GEMINI_API_KEY="configured")
+
+    class ProviderError(Exception):
+        code = 503
+
+    def fail_client(**kwargs):
+        raise ProviderError("provider unavailable")
+
+    monkeypatch.setattr(fs.genai, "Client", fail_client)
+    response = client.post("/api/v1/fact/check", json={"claim": CLAIM})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "gemini_temporarily_unavailable"
+
+
+def test_gemini_504_is_returned_as_gateway_timeout(make_client, monkeypatch):
+    client = make_client(GEMINI_API_KEY="configured")
+
+    class ProviderError(Exception):
+        code = 504
+
+    def fail_client(**kwargs):
+        raise ProviderError("provider deadline exceeded")
+
+    monkeypatch.setattr(fs.genai, "Client", fail_client)
+    response = client.post("/api/v1/fact/check", json={"claim": CLAIM})
+    assert response.status_code == 504
+    assert response.json()["error"]["code"] == "gemini_timeout"
+
+
 
