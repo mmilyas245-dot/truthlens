@@ -62,3 +62,23 @@ def test_too_few_sources_is_inconclusive(make_client, monkeypatch):
     monkeypatch.setattr(fs, "brave_search", search)
     res = client.post("/api/v1/fact/check", json={"claim": CLAIM}).json()["result"]
     assert res["verdict"] == "insufficient_evidence"
+
+
+def test_uses_gemini_search_when_brave_key_is_missing(make_client, monkeypatch):
+    client = make_client(GEMINI_API_KEY="g")
+
+    async def search(claim):
+        return [src(1), src(2), src(3)]
+
+    async def judge(claim, sources):
+        return {"verdict": "supported", "evidence_strength": "moderate", "explanation": "Sources agree.",
+                "supporting": [{"source_id": 1, "note": "a"}], "contradicting": []}
+
+    monkeypatch.setattr(fs, "google_search_sources", search)
+    monkeypatch.setattr(fs, "gemini_judge", judge)
+    response = client.post("/api/v1/fact/check", json={"claim": CLAIM})
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert result["search_provider"] == "Google Search via Gemini"
+    assert result["supporting"][0]["source"]["url"] == "https://site1.example/1"
+
