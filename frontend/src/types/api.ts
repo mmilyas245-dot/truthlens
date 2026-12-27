@@ -19,20 +19,15 @@ export interface ImageResult {
 }
 
 export type Verdict = "supported" | "contradicted" | "misleading" | "insufficient_evidence";
-export interface Source { title: string; url: string; snippet: string; date: string | null; domain: string }
-export interface EvidenceItem { source: Source; note: string }
 export interface FactResult {
   verdict: Verdict;
-  evidence_strength: "low" | "moderate" | "strong";
+  confidence: "low" | "moderate" | "strong";
   explanation: string;
-  supporting: EvidenceItem[];
-  contradicting: EvidenceItem[];
-  sources_considered: Source[];
-  search_provider: string;
+  analysis_basis: string;
   limitations: string[];
 }
 
-export type WebsiteClassification = "no_known_threat" | "suspicious" | "known_threat" | "inconclusive";
+export type WebsiteClassification = "suspicious" | "inconclusive";
 export interface WebsiteResult {
   classification: WebsiteClassification;
   normalized_url: string;
@@ -46,3 +41,4 @@ export interface WebsiteResult {
   explanation: string;
   limitations: string[];
 }
+

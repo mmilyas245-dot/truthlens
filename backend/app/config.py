@@ -19,17 +19,9 @@ class Settings(BaseSettings):
     # External services (all optional: missing keys -> clear 503 / "unavailable")
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
-    brave_api_key: str = ""
-    safe_browsing_api_key: str = ""
-    hf_api_token: str = ""
-
     # Image detection
     max_image_size_mb: int = 10
     max_image_pixels: int = 50_000_000
-    image_model_id: str = "Organika/sdxl-detector"
-    inference_provider: str = "local"  # "local" (transformers) or "hf_api"
-    hf_api_base: str = "https://router.huggingface.co/hf-inference/models"
-    image_max_concurrency: int = 2
 
     # Rate limits (requests per minute per client IP)
     rate_limit_image: int = 10

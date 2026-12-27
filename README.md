@@ -1,83 +1,57 @@
 # TruthLens
 
-TruthLens helps people inspect AI-generated images, check claims against current search results, and assess suspicious website URLs. The solar-inspired Next.js interface presents results with clear limitations; the FastAPI backend keeps provider credentials private.
+**See Beyond the Content. Verify the Truth.** TruthLens is a Next.js frontend with a FastAPI backend for Gemini-only claim assessment and transparent URL heuristics.
 
-## Project layout
+## Current capabilities
 
-- `frontend/`: Next.js 15 app (Vercel root directory)
-- `backend/`: FastAPI app (`app.main:app`), routes, integrations, and tests
-- `backend/PYTHONANYWHERE.md`: native ASGI deployment instructions
+- **Claim assessment:** Google Gemini using `google-genai`. The answer is based on model knowledge only; no live web search, citations, or independent source verification are performed.
+- **Image detection:** unavailable until a genuine, calibrated image detector is configured. The API validates uploads and returns an explicit unavailable response; it does not invent labels or scores.
+- **Website check:** URL structure and HTTPS heuristics only. No threat database is connected, so a result cannot establish that a site is safe.
 
 ## Run locally
 
-```bash
+Backend (Python 3.11+ recommended):
+
+```powershell
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt -r requirements-dev.txt
-copy .env.example .env  # Windows; on macOS/Linux use: cp .env.example .env
-uvicorn app.main:app --reload --port 8000
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+uvicorn app.main:app --reload
 ```
 
-In a second terminal:
+Set `GEMINI_API_KEY` in the private `backend/.env` file. Do not commit it. `GEMINI_MODEL` defaults to `gemini-3.8-flash`.
 
-```bash
+Frontend:
+
+```powershell
 cd frontend
-npm ci
-copy .env.example .env.local  # Windows; on macOS/Linux use: cp .env.example .env.local
+npm install
+$env:NEXT_PUBLIC_API_URL = "http://localhost:8000"
 npm run dev
 ```
 
-Run backend tests with `cd backend && python -m pytest`. Frontend checks: `cd frontend && npm run typecheck && npm run build`.
+## Production URLs
 
-## Backend configuration
+- Frontend: https://truthlens-ai-lover.vercel.app
+- Backend: https://milyas1.pythonanywhere.com
+- Health: https://milyas1.pythonanywhere.com/health
 
-Copy `backend/.env.example` to `backend/.env` for local use. Hosted secrets belong in the host's private environment/configuration and must never be committed.
+Configure `NEXT_PUBLIC_API_URL=https://milyas1.pythonanywhere.com` in Vercel. Configure Gemini credentials only in PythonAnywhere's private backend environment file or supported environment settings.
 
-| Variable | Purpose |
-| --- | --- |
-| `GEMINI_API_KEY` | Google Gen AI SDK credential, backend only |
-| `GEMINI_MODEL` | Gemini model (default `gemini-3.8-flash`) |
-| `BRAVE_API_KEY` | Optional Brave Search evidence retrieval; when absent, Gemini Google Search grounding is used |
-| `SAFE_BROWSING_API_KEY` | Google Safe Browsing URL lookup |
-| `FRONTEND_URL` | Exact allowed Vercel production origin |
-| `MAX_IMAGE_SIZE_MB` | Upload size limit (default 10) |
-| `INFERENCE_PROVIDER` | `hf_api` for remote inference, or `local` if Transformers are installed |
-| `HF_API_TOKEN` | Hugging Face Inference Providers credential for `hf_api` |
-| `IMAGE_MODEL_ID` | Image classifier, default `Organika/sdxl-detector` |
-| `EXTRA_CORS_ORIGINS` | Optional comma-separated additional origins |
-| `CORS_ORIGIN_REGEX` | Optional preview-origin regex |
-| `APP_ENV` | Set to `production` when hosted |
-| `TRUST_PROXY` | Honor forwarded client IP when hosted behind a trusted proxy |
+## Gemini model and cost
 
-## Deploy
+`gemini-3.8-flash` is listed as a stable model in Google's current model documentation. Check the current pricing page before use: free-tier model availability and quotas are account- and policy-dependent; free use is rate limited and is not unlimited. Google Search grounding is not available on the free tier for this model, so TruthLens does not enable it. See [Gemini models](https://ai.google.dev/gemini-api/docs/models) and [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing).
 
-### PythonAnywhere API
-
-Use PythonAnywhere's native ASGI beta service and `pa` CLI. A standard WSGI web app does not run FastAPI directly. PythonAnywhere currently documents ASGI support as experimental and says static mappings and a full web UI are not available for ASGI sites. Follow [backend/PYTHONANYWHERE.md](backend/PYTHONANYWHERE.md) and PythonAnywhere's [ASGI CLI guide](https://help.pythonanywhere.com/pages/ASGICommandLine/). Put the private `.env` file at `backend/.env` on the host; the settings loader reads that path.
-
-### Vercel frontend
-
-Import this GitHub repository into Vercel with:
-
-- Root Directory: `frontend`
-- Framework: Next.js
-- Build Command: `npm run build`
-- Environment variable: `NEXT_PUBLIC_API_URL=https://YOUR-PYTHONANYWHERE-DOMAIN`
-
-Redeploy after setting the variable. Then put the exact deployed Vercel origin in the backend's `FRONTEND_URL` and restart the ASGI site. Frontend API requests use this variable; production builds fail if it is missing.
-
-## API routes
+## API
 
 - `GET /health`
-- `POST /api/v1/image/analyze` (multipart field `file`)
-- `POST /api/v1/fact/check` (JSON `{ "claim": "..." }`)
-- `POST /api/v1/website/check` (JSON `{ "url": "..." }`)
+- `POST /api/v1/fact/check` with `{ "claim": "..." }`
+- `POST /api/v1/image/analyze` with multipart field `file`
+- `POST /api/v1/website/check` with `{ "url": "..." }`
 
-Fact checking uses Brave results when `BRAVE_API_KEY` is configured. Otherwise, the backend uses Gemini's server-side Google Search grounding, which needs only `GEMINI_API_KEY`. Citations are built only from validated search metadata; missing or uncited evidence becomes insufficient evidence. Website checking uses Google Safe Browsing when configured and reports unavailable when its key is missing. Image classification can use the Hugging Face remote provider to avoid installing PyTorch on PythonAnywhere; a missing token/provider produces an unavailable error, never a made-up result.
+## Tests
 
-## Operational notes
-
-The image model's published scope is limited and its model card specifies non-commercial use; confirm licensing and evaluate it on representative data before relying on it. The API uses in-memory rate limits, so limits are per process. Provider credentials and request bodies are not logged.
+From `backend`: `python -m pytest`. From `frontend`: `npm run typecheck` and `npm run build`.
 

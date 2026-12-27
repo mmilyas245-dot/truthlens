@@ -1,27 +1,15 @@
-"""Website safety: strict URL validation (SSRF-safe), heuristics and a reputation lookup.
-
-TruthLens NEVER requests the submitted website. It only parses the URL string and
-sends it to Google Safe Browsing, so there are no redirects to follow and no way
-to reach internal networks through this feature. Internal/private destinations are
-still rejected up front so they are never looked up or reported on.
-"""
+"""Website URL heuristics only. TruthLens does not fetch sites or query a threat database."""
 import ipaddress
-import logging
 import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-import httpx
 import tldextract
 
-from app.config import get_settings
 from app.schemas.website import (DomainInfo, HttpsInfo, Indicator, ThreatCheck, WebsiteResult)
 from app.utils.errors import AppError
 
-logger = logging.getLogger("truthlens.website")
-
 _extract = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)  # bundled suffix list, no network
-SAFE_BROWSING_URL = "https://safebrowsing.googleapis.com/v4/threatMatches:find"
 
 BLOCKED_SUFFIXES = (".localhost", ".local", ".internal", ".lan", ".home.arpa", ".localdomain", ".intranet", ".corp")
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly", "rebrand.ly", "cutt.ly", "shorturl.at"}
@@ -34,10 +22,10 @@ _NUMERIC_HOST = re.compile(r"^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+)){0,3}$", re.
 _LABEL = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")
 
 LIMITATIONS = [
+    "No live threat-intelligence database is connected, so TruthLens cannot confirm whether a URL is malicious.",
     "TruthLens does not visit the website, so page content, redirects and scripts are not inspected.",
-    "A clean result does not prove a site is safe: new or targeted threats may not be listed yet.",
     "HTTPS only means the connection is encrypted. Scam sites commonly use HTTPS.",
-    "URL heuristics are rough signals and can flag legitimate sites.",
+    "URL heuristics are rough signals, can flag legitimate sites, and cannot establish that a site is safe.",
 ]
 
 
@@ -188,54 +176,24 @@ def find_indicators(p: ParsedUrl) -> list[Indicator]:
     return out
 
 
-async def check_safe_browsing(url: str) -> ThreatCheck:
-    key = get_settings().safe_browsing_api_key
-    if not key:
-        return ThreatCheck(provider="Google Safe Browsing", status="unavailable", matched=False, threat_types=[],
-                           detail="Threat database lookup is not configured on this server.")
-    body = {
-        "client": {"clientId": "truthlens", "clientVersion": "1.0.0"},
-        "threatInfo": {
-            "threatTypes": ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
-            "platformTypes": ["ANY_PLATFORM"],
-            "threatEntryTypes": ["URL"],
-            "threatEntries": [{"url": url}],
-        },
-    }
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            r = await client.post(SAFE_BROWSING_URL, params={"key": key}, json=body)
-        r.raise_for_status()
-        matches = r.json().get("matches", [])
-    except (httpx.HTTPError, ValueError) as exc:
-        logger.warning("safe browsing failed: %s", type(exc).__name__)  # never log the URL or key
-        return ThreatCheck(provider="Google Safe Browsing", status="error", matched=False, threat_types=[],
-                           detail="The threat database could not be reached. Try again later.")
-    types = sorted({m.get("threatType", "UNKNOWN") for m in matches})
-    return ThreatCheck(provider="Google Safe Browsing", status="checked", matched=bool(matches), threat_types=types,
-                       detail="Match found in Google's threat lists." if matches else "No match in Google's threat lists.")
-
-
-def assess(threat: ThreatCheck, indicators: list[Indicator]) -> tuple[str, str]:
+def assess(indicators: list[Indicator]) -> tuple[str, str]:
     score = sum(WEIGHT[i.severity] for i in indicators)
-    if threat.matched:
-        return "known_threat", ("This URL appears in Google Safe Browsing's threat lists "
-                                f"({', '.join(t.replace('_', ' ').lower() for t in threat.threat_types)}). Avoid it.")
     if score >= 3:
-        return "suspicious", ("No database match was confirmed, but the address has several characteristics "
-                              "commonly seen in deceptive sites. Be cautious.")
-    if threat.status == "checked":
-        return "no_known_threat", ("The URL was not found in the threat database and shows no strong suspicious "
-                                   "traits. That is not a guarantee of safety.")
-    return "inconclusive", ("The threat database could not be consulted, and the address shows no strong suspicious "
-                            "traits on its own, so no conclusion can be drawn.")
+        return "suspicious", "The address has several characteristics sometimes used in deceptive links. This is a URL-only heuristic, not a threat-database match."
+    return "inconclusive", "URL structure alone is not enough to tell whether this site is safe or malicious. No live threat lookup was performed."
 
 
 async def check_website(raw_url: str) -> WebsiteResult:
     p = parse_and_validate(raw_url)
     indicators = find_indicators(p)
-    threat = await check_safe_browsing(p.normalized)
-    classification, explanation = assess(threat, indicators)
+    threat = ThreatCheck(
+        provider="Live threat database",
+        status="unavailable",
+        matched=False,
+        threat_types=[],
+        detail="No threat database is connected. This check only inspects the address structure and HTTPS scheme.",
+    )
+    classification, explanation = assess(indicators)
     if p.scheme is None:
         https = HttpsInfo(is_https=None, status="No scheme was provided, so HTTPS could not be assessed.")
     elif p.scheme == "https":
@@ -256,3 +214,4 @@ async def check_website(raw_url: str) -> WebsiteResult:
         classification=classification, normalized_url=p.normalized, https=https, domain=domain,  # type: ignore[arg-type]
         threat_check=threat, indicators=indicators, explanation=explanation, limitations=LIMITATIONS,
     )
+

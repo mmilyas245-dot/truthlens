@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 Verdict = Literal["supported", "contradicted", "misleading", "insufficient_evidence"]
-Strength = Literal["low", "moderate", "strong"]
+Confidence = Literal["low", "moderate", "strong"]
 
 
 class FactRequest(BaseModel):
@@ -11,32 +11,17 @@ class FactRequest(BaseModel):
 
     @field_validator("claim")
     @classmethod
-    def clean(cls, v: str) -> str:
-        v = " ".join(v.split())
-        if len(v) < 10:
-            raise ValueError("Claim is too short to investigate.")
-        return v
-
-
-class Source(BaseModel):
-    title: str
-    url: str
-    snippet: str
-    date: str | None = None
-    domain: str
-
-
-class EvidenceItem(BaseModel):
-    source: Source
-    note: str
+    def clean(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if len(value) < 10:
+            raise ValueError("Claim is too short to analyze.")
+        return value
 
 
 class FactResult(BaseModel):
     verdict: Verdict
-    evidence_strength: Strength
-    explanation: str  # AI interpretation of the retrieved evidence
-    supporting: list[EvidenceItem]
-    contradicting: list[EvidenceItem]
-    sources_considered: list[Source]
-    search_provider: str
+    confidence: Confidence
+    explanation: str
+    analysis_basis: str
     limitations: list[str]
+

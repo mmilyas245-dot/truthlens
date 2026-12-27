@@ -1,14 +1,7 @@
-import pytest
-
-from app.schemas.fact import Source
 from app.services import fact_service as fs
+from app.utils.errors import AppError
 
 CLAIM = "The Eiffel Tower is located in Paris, France."
-
-
-def src(i, domain=None):
-    d = domain or f"site{i}.example"
-    return Source(title=f"T{i}", url=f"https://{d}/{i}", snippet="s", date=None, domain=d)
 
 
 def test_validation(client):
@@ -22,63 +15,52 @@ def test_missing_credentials_returns_503(client):
     assert r.json()["error"]["code"] == "service_unavailable"
 
 
-def test_pipeline_with_validated_citations(make_client, monkeypatch):
-    client = make_client(BRAVE_API_KEY="b", GEMINI_API_KEY="g")
+def test_gemini_only_result_and_no_citations(make_client, monkeypatch):
+    client = make_client(GEMINI_API_KEY="configured")
 
-    async def search(q, count=8):
-        return [src(1), src(2), src(3)]
+    async def judge(claim):
+        assert claim == CLAIM
+        return {"verdict": "supported", "confidence": "strong", "explanation": "It is in Paris."}
 
-    async def judge(claim, sources):
-        return {"verdict": "supported", "evidence_strength": "strong", "explanation": "Sources agree.",
-                "supporting": [{"source_id": 1, "note": "a"}, {"source_id": 99, "note": "invented"}],
-                "contradicting": []}
-
-    monkeypatch.setattr(fs, "brave_search", search)
-    monkeypatch.setattr(fs, "gemini_judge", judge)
-    res = client.post("/api/v1/fact/check", json={"claim": CLAIM}).json()["result"]
-    assert res["verdict"] == "supported"
-    assert [e["source"]["url"] for e in res["supporting"]] == ["https://site1.example/1"]  # id 99 dropped
-    assert res["evidence_strength"] == "moderate"  # one cited domain cannot be "strong"
-
-
-def test_uncited_verdict_downgraded():
-    r = fs.build_result({"verdict": "contradicted", "evidence_strength": "strong", "explanation": "x",
-                         "supporting": [], "contradicting": [{"source_id": 42, "note": "n"}]}, [src(1), src(2)])
-    assert r.verdict == "insufficient_evidence" and r.evidence_strength == "low"
-
-
-def test_garbage_llm_output_is_502():
-    with pytest.raises(Exception) as e:
-        fs.build_result({"verdict": "banana"}, [src(1)])
-    assert getattr(e.value, "status_code", None) == 502
-
-
-def test_too_few_sources_is_inconclusive(make_client, monkeypatch):
-    client = make_client(BRAVE_API_KEY="b", GEMINI_API_KEY="g")
-
-    async def search(q, count=8):
-        return [src(1)]
-
-    monkeypatch.setattr(fs, "brave_search", search)
-    res = client.post("/api/v1/fact/check", json={"claim": CLAIM}).json()["result"]
-    assert res["verdict"] == "insufficient_evidence"
-
-
-def test_uses_gemini_search_when_brave_key_is_missing(make_client, monkeypatch):
-    client = make_client(GEMINI_API_KEY="g")
-
-    async def search(claim):
-        return [src(1), src(2), src(3)]
-
-    async def judge(claim, sources):
-        return {"verdict": "supported", "evidence_strength": "moderate", "explanation": "Sources agree.",
-                "supporting": [{"source_id": 1, "note": "a"}], "contradicting": []}
-
-    monkeypatch.setattr(fs, "google_search_sources", search)
     monkeypatch.setattr(fs, "gemini_judge", judge)
     response = client.post("/api/v1/fact/check", json={"claim": CLAIM})
     assert response.status_code == 200
     result = response.json()["result"]
-    assert result["search_provider"] == "Google Search via Gemini"
-    assert result["supporting"][0]["source"]["url"] == "https://site1.example/1"
+    assert result["verdict"] == "supported"
+    assert result["analysis_basis"].startswith("Gemini model knowledge only")
+    assert "sources" not in result and "citations" not in result
+
+
+def test_invalid_structured_response_returns_502(make_client, monkeypatch):
+    client = make_client(GEMINI_API_KEY="configured")
+
+    async def judge(claim):
+        return {"verdict": "made-up", "explanation": "x"}
+
+    monkeypatch.setattr(fs, "gemini_judge", judge)
+    assert client.post("/api/v1/fact/check", json={"claim": CLAIM}).status_code == 502
+
+
+def test_quota_errors_are_429(make_client, monkeypatch):
+    client = make_client(GEMINI_API_KEY="configured")
+
+    async def judge(claim):
+        raise AppError(429, "gemini_rate_limited", "Quota reached.")
+
+    monkeypatch.setattr(fs, "gemini_judge", judge)
+    assert client.post("/api/v1/fact/check", json={"claim": CLAIM}).status_code == 429
+
+
+def test_invalid_key_is_sanitized(make_client, monkeypatch):
+    client = make_client(GEMINI_API_KEY="configured")
+
+    async def judge(claim):
+        raise AppError(503, "gemini_configuration_error", "Check private settings.")
+
+    monkeypatch.setattr(fs, "gemini_judge", judge)
+    response = client.post("/api/v1/fact/check", json={"claim": CLAIM})
+    assert response.status_code == 503
+    assert "configured" not in response.text
+
+
 

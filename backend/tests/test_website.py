@@ -54,17 +54,10 @@ def test_missing_key_is_inconclusive_not_safe(client):
     assert res["https"]["is_https"] is True
 
 
-def test_safe_browsing_match_and_clean(make_client, monkeypatch):
-    client = make_client(SAFE_BROWSING_API_KEY="k")
+def test_heuristic_is_inconclusive_without_threat_database(client):
+    r = client.post("/api/v1/website/check", json={"url": "https://example.com"})
+    result = r.json()["result"]
+    assert r.status_code == 200
+    assert result["classification"] == "inconclusive"
+    assert result["threat_check"]["status"] == "unavailable"
 
-    async def hit(url):
-        return ThreatCheck(provider="g", status="checked", matched=True, threat_types=["MALWARE"], detail="x")
-
-    async def clean(url):
-        return ThreatCheck(provider="g", status="checked", matched=False, threat_types=[], detail="x")
-
-    monkeypatch.setattr(ws, "check_safe_browsing", hit)
-    assert client.post("/api/v1/website/check", json={"url": "https://bad-site.com"}).json()["result"]["classification"] == "known_threat"
-    monkeypatch.setattr(ws, "check_safe_browsing", clean)
-    r = client.post("/api/v1/website/check", json={"url": "https://example.com"}).json()["result"]
-    assert r["classification"] == "no_known_threat" and "guarantee" in r["explanation"]

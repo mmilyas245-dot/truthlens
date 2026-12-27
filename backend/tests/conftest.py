@@ -11,7 +11,7 @@ from app.main import create_app
 @pytest.fixture
 def make_client(monkeypatch):
     def _make(**env):
-        for k in ("GEMINI_API_KEY", "BRAVE_API_KEY", "SAFE_BROWSING_API_KEY"):
+        for k in ("GEMINI_API_KEY",):
             monkeypatch.setenv(k, "")
         for k, v in env.items():
             monkeypatch.setenv(k, v)
@@ -33,3 +33,4 @@ def png_bytes(size=(64, 64), color=(120, 160, 200), fmt="PNG") -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", size, color).save(buf, format=fmt)
     return buf.getvalue()
+

@@ -64,3 +64,12 @@ export function checkWebsite(url: string, signal?: AbortSignal) {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }),
   }, signal);
 }
+
+export async function getHealth(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetch(`${BASE}/health`, { signal, cache: "no-store" });
+    const body = await response.json() as { status?: string };
+    return response.ok && body.status === "ok";
+  } catch { return false; }
+}
+

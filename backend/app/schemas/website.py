@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-WebsiteClassification = Literal["no_known_threat", "suspicious", "known_threat", "inconclusive"]
+WebsiteClassification = Literal["suspicious", "inconclusive"]
 
 
 class WebsiteRequest(BaseModel):
@@ -46,3 +46,4 @@ class WebsiteResult(BaseModel):
     indicators: list[Indicator]
     explanation: str
     limitations: list[str]
+

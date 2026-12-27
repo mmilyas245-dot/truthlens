@@ -13,17 +13,18 @@ export default function AboutPage() {
         <p className="mt-3 text-lg text-muted">See Beyond the Content. Verify the Truth.</p>
       </div>
       <div className="mt-10 space-y-6 leading-relaxed text-muted [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink">
-        <section><h2>Our mission</h2><p>TruthLens helps people investigate potentially AI-generated images, verify online claims and identify potentially unsafe websites through accessible verification tools.</p></section>
+        <section><h2>Our mission</h2><p>TruthLens helps people assess claims with Gemini and inspect website address characteristics, while making the limits of those checks clear.</p></section>
         <section><h2>The sun</h2><p>The sun is our symbol for clarity and visibility: sunlight reveals what is really there. The small lens at its centre stands for looking closer before you believe or share.</p></section>
         <section><h2>How the tools work</h2>
           <ul className="list-disc space-y-2 pl-5">
-            <li><strong className="text-ink">AI Image Detector:</strong> a pretrained image classifier plus a look at file metadata. It produces a probabilistic signal, never proof.</li>
-            <li><strong className="text-ink">AI Fact Checker:</strong> searches the web, then an AI model compares the retrieved evidence with your claim. Every source shown comes from the search results.</li>
-            <li><strong className="text-ink">Website Safety Checker:</strong> analyses the URL itself and checks Google Safe Browsing. TruthLens never opens the site.</li>
+            <li><strong className="text-ink">AI Image Detector:</strong> unavailable until a real, calibrated image model is configured.</li>
+            <li><strong className="text-ink">AI Fact Checker:</strong> Gemini assesses a claim from model knowledge. It does not search the web or provide verified citations.</li>
+            <li><strong className="text-ink">Website URL Checker:</strong> inspects address characteristics and HTTPS only. No threat database is connected.</li>
           </ul>
         </section>
-        <section><h2>Honest limits</h2><p>No tool here is 100% accurate. Detectors miss new generators and can flag real photos; search results can be incomplete; a clean website result is not a guarantee of safety. Use TruthLens as one input to your own judgement.</p></section>
+        <section><h2>Honest limits</h2><p>Gemini can be wrong or out of date, and URL heuristics cannot confirm whether a site is safe. Use TruthLens as one input to your own judgement.</p></section>
       </div>
     </ToolShell>
   );
 }
+

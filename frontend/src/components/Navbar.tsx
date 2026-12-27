@@ -7,14 +7,22 @@ import { Logo } from "@/components/Logo";
 import { TOOLS } from "@/components/tools";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { getHealth } from "@/lib/api";
 
 export function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const toolsRef = useRef<HTMLDivElement>(null);
+  const [apiUp, setApiUp] = useState<boolean | null>(null);
 
   useEffect(() => { setOpen(false); setToolsOpen(false); }, [pathname]);
+  useEffect(() => {
+    const check = () => { void getHealth().then(setApiUp); };
+    check();
+    const timer = window.setInterval(check, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     const close = (e: MouseEvent) => { if (!toolsRef.current?.contains(e.target as Node)) setToolsOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setToolsOpen(false); };
@@ -57,6 +65,10 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
+          <span className="hidden items-center gap-1.5 text-xs text-muted sm:inline-flex" aria-live="polite">
+            <span className={cn("size-2 rounded-full", apiUp === null ? "bg-slate-300" : apiUp ? "bg-emerald-500" : "bg-rose-500")} />
+            {apiUp === null ? "API checking" : apiUp ? "API online" : "API offline"}
+          </span>
           <Button asChild size="sm" className="hidden sm:inline-flex"><Link href="/#tools">Explore Tools</Link></Button>
           <button
             type="button" className="grid size-11 place-items-center rounded-full hover:bg-cream md:hidden"
@@ -83,3 +95,4 @@ export function Navbar() {
     </header>
   );
 }
+

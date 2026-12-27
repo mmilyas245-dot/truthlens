@@ -6,7 +6,7 @@ import { Navbar } from "@/components/Navbar";
 export const metadata: Metadata = {
   title: { default: "TruthLens: See Beyond the Content. Verify the Truth.", template: "%s | TruthLens" },
   description:
-    "TruthLens uses AI and trusted information sources to help you investigate images, verify claims, and identify potentially unsafe websites.",
+    "TruthLens provides Gemini-only claim assessments and transparent URL heuristics. Image detection is currently unavailable.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#FFFDF7" };
 
@@ -24,3 +24,4 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
+

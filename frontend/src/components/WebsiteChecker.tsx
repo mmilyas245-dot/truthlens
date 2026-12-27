@@ -9,11 +9,9 @@ import { Block, ErrorNotice, Limitations, ProcessingPanel } from "@/components/T
 import { ApiError, checkWebsite } from "@/lib/api";
 import type { WebsiteClassification, WebsiteResult } from "@/types/api";
 
-const MESSAGES = ["Reading the address...", "Consulting the threat database...", "Preparing your safety report..."];
+const MESSAGES = ["Reading the address...", "Checking URL characteristics...", "Preparing your report..."];
 const CLASS_INFO: Record<WebsiteClassification, { label: string; tone: BadgeTone }> = {
-  no_known_threat: { label: "No known threat detected", tone: "green" },
-  suspicious: { label: "Suspicious indicators found", tone: "amber" },
-  known_threat: { label: "Known threat detected", tone: "red" },
+  suspicious: { label: "Suspicious URL indicators", tone: "amber" },
   inconclusive: { label: "Inconclusive", tone: "slate" },
 };
 const SEVERITY: Record<string, BadgeTone> = { low: "sky", medium: "amber", high: "red" };
@@ -108,7 +106,7 @@ function WebsiteResultView({ r }: { r: WebsiteResult }) {
         </dl>
       </Block>
 
-      <Block title="Known threat database">
+      <Block title="Live threat lookup">
         <p className="text-sm"><span className="font-semibold">{r.threat_check.provider}:</span> {r.threat_check.detail}</p>
         {r.threat_check.threat_types.length > 0 && (
           <p className="mt-1 text-sm text-rose-800">Listed as: {r.threat_check.threat_types.map((t) => t.replace(/_/g, " ").toLowerCase()).join(", ")}</p>
@@ -142,3 +140,4 @@ function Row({ k, v }: { k: string; v: string }) {
     </div>
   );
 }
+

@@ -3,7 +3,8 @@ def test_health(client):
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "ok"
-    assert body["services"]["fact_checker_configured"] is False
+    assert body["services"]["gemini_configured"] is False
+    assert body["services"]["image_detector_available"] is False
     assert "x-request-id" in r.headers
 
 
@@ -15,3 +16,4 @@ def test_cors_allows_frontend(client):
     r = client.options("/api/v1/fact/check", headers={
         "Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
     assert "access-control-allow-origin" not in r.headers
+

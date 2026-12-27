@@ -9,14 +9,14 @@ import { cn } from "@/lib/utils";
 const STEPS = [
   { Icon: MousePointerClick, title: "Choose a verification tool", text: "Pick the image detector, the fact checker or the website safety checker." },
   { Icon: Upload, title: "Submit an image, claim, or website URL", text: "Upload a file, type a claim or paste a link. No account needed." },
-  { Icon: BookOpenCheck, title: "Review the analysis and evidence", text: "Read the result, the sources behind it and the limits of the method." },
+  { Icon: BookOpenCheck, title: "Review the analysis and limits", text: "Read Gemini's assessment and what it can and cannot establish." },
 ];
 
 const WHY = [
   { Icon: Sparkles, title: "Easy to use", text: "Three focused tools, one clear report each." },
   { Icon: KeyRound, title: "No mandatory registration", text: "Open the site and start. There are no accounts." },
-  { Icon: Brain, title: "AI-assisted analysis", text: "Models help read images and weigh evidence for you." },
-  { Icon: BadgeCheck, title: "Evidence-based verification", text: "Fact checks cite real sources retrieved from search, never invented ones." },
+  { Icon: Brain, title: "AI-assisted analysis", text: "Gemini assesses claims from model knowledge." },
+  { Icon: BadgeCheck, title: "Transparent fact checks", text: "No invented citations or claims of live source verification." },
   { Icon: Scale, title: "Transparent limitations", text: "Every result explains what it cannot tell you. We never claim 100% accuracy." },
   { Icon: Lock, title: "Privacy-conscious processing", text: "Images are analysed in memory and not kept; no history is stored." },
 ];
@@ -34,8 +34,7 @@ export default function HomePage() {
             Don&apos;t Believe Everything You See. <span className="bg-gradient-to-r from-gold to-solar bg-clip-text text-transparent">Verify It.</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted">
-            TruthLens uses AI and trusted information sources to help you investigate images, verify claims, and identify
-            potentially unsafe websites.
+            TruthLens uses Gemini to assess claims and transparent URL heuristics to help investigate information. Image detection is currently unavailable.
           </p>
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button asChild size="lg"><Link href="/fact-checker">Start Verifying <ArrowRight /></Link></Button>
@@ -108,8 +107,8 @@ export default function HomePage() {
             <div className="flex items-center gap-3"><EyeOff className="size-6 text-gold" /><h2 className="text-2xl font-bold sm:text-3xl">Privacy, plainly</h2></div>
             <ul className="mt-6 space-y-3 text-muted">
               <li>• No account is required, and TruthLens has no user database.</li>
-              <li>• Uploaded images are processed in memory for the analysis and are not saved by TruthLens.</li>
-              <li>• Claims and URLs you submit are sent to external providers (search, AI and threat-database services) to produce results.</li>
+              <li>• Image classification is currently unavailable.</li>
+              <li>• Claims are sent to Google Gemini. Website addresses are checked by URL heuristics only.</li>
               <li>• Please avoid submitting sensitive personal information.</li>
             </ul>
             <Button asChild variant="outline" className="mt-7"><Link href="/privacy">Read the privacy policy</Link></Button>
@@ -119,3 +118,4 @@ export default function HomePage() {
     </>
   );
 }
+

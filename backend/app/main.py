@@ -72,9 +72,11 @@ def create_app() -> FastAPI:
             "status": "ok",
             "request_id": request.state.request_id,
             "services": {  # booleans only: no secrets
-                "fact_checker_configured": bool(s.brave_api_key and s.gemini_api_key),
-                "threat_database_configured": bool(s.safe_browsing_api_key),
-                "image_inference_provider": s.inference_provider,
+                "gemini_configured": bool(s.gemini_api_key),
+                "fact_checker_mode": "gemini_only_no_live_search",
+                "image_detector_available": False,
+                "website_threat_database_configured": False,
+                "website_check_mode": "url_heuristics_only",
             },
         }
 
@@ -83,3 +85,4 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
