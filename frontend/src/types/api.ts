@@ -25,6 +25,14 @@ export interface FactResult {
   explanation: string;
   analysis_basis: string;
   limitations: string[];
+  sources?: FactSource[];
+}
+
+export interface FactSource {
+  title: string;
+  url: string;
+  note: string;
+  stance: "supporting" | "contradicting";
 }
 
 export type WebsiteClassification = "suspicious" | "inconclusive";
@@ -41,4 +49,3 @@ export interface WebsiteResult {
   explanation: string;
   limitations: string[];
 }
-
