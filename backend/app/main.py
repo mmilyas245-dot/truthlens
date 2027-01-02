@@ -73,7 +73,12 @@ def create_app() -> FastAPI:
             "request_id": request.state.request_id,
             "services": {  # booleans only: no secrets
                 "gemini_configured": bool(s.gemini_api_key),
-                "fact_checker_mode": "gemini_only_no_live_search",
+                "langsearch_evidence_bridge_configured": bool(s.langsearch_api_key),
+                "fact_checker_mode": (
+                    "gemini_with_signed_langsearch_evidence"
+                    if s.gemini_api_key and s.langsearch_api_key
+                    else "gemini_model_knowledge_only"
+                ),
                 "image_detector_available": False,
                 "website_threat_database_configured": False,
                 "website_check_mode": "url_heuristics_only",
@@ -85,4 +90,3 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
-
