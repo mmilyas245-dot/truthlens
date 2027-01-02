@@ -13,13 +13,13 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit, signal?: AbortSignal): Promise<Envelope<T>> {
+async function request<T>(path: string, init: RequestInit, signal?: AbortSignal, base = BASE): Promise<Envelope<T>> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), 90_000);
   signal?.addEventListener("abort", () => timeout.abort());
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, { ...init, signal: timeout.signal });
+    res = await fetch(`${base}${path}`, { ...init, signal: timeout.signal });
   } catch (err) {
     if (signal?.aborted) throw err;
     throw new ApiError(
@@ -54,9 +54,9 @@ export function analyzeImage(file: File, signal?: AbortSignal) {
 }
 
 export function checkClaim(claim: string, signal?: AbortSignal) {
-  return request<FactResult>("/api/v1/fact/check", {
+  return request<FactResult>("/api/fact/check", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ claim }),
-  }, signal);
+  }, signal, "");
 }
 
 export function checkWebsite(url: string, signal?: AbortSignal) {
@@ -72,4 +72,3 @@ export async function getHealth(signal?: AbortSignal): Promise<boolean> {
     return response.ok && body.status === "ok";
   } catch { return false; }
 }
-
