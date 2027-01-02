@@ -1,8 +1,12 @@
+import hashlib
+import hmac
+
 from fastapi import APIRouter, Depends, File, Request, UploadFile
+from pydantic import ValidationError
 
 from app.config import get_settings
 from app.schemas.common import Envelope
-from app.schemas.fact import FactRequest, FactResult
+from app.schemas.fact import FactEvidenceRequest, FactRequest, FactResult
 from app.schemas.image import ImageResult
 from app.schemas.website import WebsiteRequest, WebsiteResult
 from app.services import fact_service, image_service, website_service
@@ -35,6 +39,26 @@ async def analyze_image(request: Request, file: UploadFile = File(...)):
 @router.post("/fact/check", response_model=Envelope[FactResult], dependencies=[Depends(fact_limiter)])
 async def check_fact(request: Request, body: FactRequest):
     return ok(request, await fact_service.check_claim(body.claim))
+
+
+@router.post("/fact/check/evidence", response_model=Envelope[FactResult], dependencies=[Depends(fact_limiter)])
+async def check_fact_with_evidence(request: Request):
+    settings = get_settings()
+    if not settings.langsearch_api_key:
+        raise AppError(503, "evidence_bridge_unconfigured", "The server-to-server evidence bridge is not configured.")
+
+    raw_body = await request.body()
+    supplied_signature = request.headers.get("x-truthlens-signature", "")
+    expected_signature = hmac.new(settings.langsearch_api_key.encode(), raw_body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(supplied_signature, expected_signature):
+        raise AppError(401, "invalid_evidence_signature", "The search evidence could not be authenticated.")
+
+    try:
+        body = FactEvidenceRequest.model_validate_json(raw_body)
+    except ValidationError as exc:
+        fields = sorted({".".join(str(part) for part in error["loc"]) for error in exc.errors()})
+        raise AppError(422, "validation_error", "The evidence request was invalid.", {"fields": fields}) from exc
+    return ok(request, await fact_service.check_claim_with_sources(body.claim, body.sources))
 
 
 @router.post("/website/check", response_model=Envelope[WebsiteResult], dependencies=[Depends(website_limiter)])
