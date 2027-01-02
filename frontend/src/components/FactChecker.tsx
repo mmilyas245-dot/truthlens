@@ -14,7 +14,7 @@ const EXAMPLES = [
   "Humans only use 10% of their brains.",
   "Lightning never strikes the same place twice.",
 ];
-const MESSAGES = ["Sending the claim to Gemini...", "Assessing the claim...", "Preparing the analysis..."];
+const MESSAGES = ["Checking available evidence...", "Preparing the assessment...", "Finalizing the result..."];
 const MAX = 1000;
 
 const VERDICTS: Record<Verdict, { label: string; tone: BadgeTone }> = {
@@ -111,9 +111,22 @@ function FactResultView({ result }: { result: FactResult }) {
         </p>
       </Block>
 
-      <Block title="What this means"><p>This assessment uses Gemini&apos;s model knowledge only. No live web search or independent source check was performed.</p></Block>
+      <Block title="What this means"><p>{result.analysis_basis} Treat this as an assessment, not a guarantee; review any linked pages yourself.</p></Block>
+      {(result.sources?.length ?? 0) > 0 && (
+        <Block title="Sources used">
+          <ul className="space-y-3">
+            {result.sources?.map((source, index) => (
+              <li key={`${source.url}-${index}`}>
+                <a href={source.url} target="_blank" rel="noreferrer" className="font-semibold text-solar underline">
+                  {source.title}
+                </a>
+                <p className="mt-1 text-sm">{source.stance === "supporting" ? "Supporting" : "Contradicting"}: {source.note}</p>
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
       <Limitations items={result.limitations} />
     </Card>
   );
 }
-
