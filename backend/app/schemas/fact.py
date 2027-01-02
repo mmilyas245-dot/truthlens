@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AnyHttpUrl, BaseModel, Field, field_validator
 
 Verdict = Literal["supported", "contradicted", "misleading", "insufficient_evidence"]
 Confidence = Literal["low", "moderate", "strong"]
@@ -18,10 +18,17 @@ class FactRequest(BaseModel):
         return value
 
 
+class FactSource(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    url: AnyHttpUrl
+    note: str = Field(min_length=1, max_length=400)
+    stance: Literal["supporting", "contradicting"]
+
+
 class FactResult(BaseModel):
     verdict: Verdict
     confidence: Confidence
     explanation: str
     analysis_basis: str
     limitations: list[str]
-
+    sources: list[FactSource] = Field(default_factory=list)
