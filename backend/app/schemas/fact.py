@@ -18,6 +18,17 @@ class FactRequest(BaseModel):
         return value
 
 
+class SearchEvidence(BaseModel):
+    source_id: int = Field(ge=1, le=5)
+    title: str = Field(min_length=1, max_length=300)
+    url: AnyHttpUrl
+    text: str = Field(min_length=1, max_length=1800)
+
+
+class FactEvidenceRequest(FactRequest):
+    sources: list[SearchEvidence] = Field(min_length=1, max_length=5)
+
+
 class FactSource(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     url: AnyHttpUrl
