@@ -12,7 +12,7 @@ from google.genai import types
 from pydantic import BaseModel, Field, ValidationError
 
 from app.config import get_settings
-from app.schemas.fact import FactResult, FactSource
+from app.schemas.fact import FactResult, FactSource, SearchEvidence
 from app.utils.errors import AppError
 
 logger = logging.getLogger("truthlens.fact")
@@ -243,57 +243,71 @@ async def gemini_judge(claim: str, sources: list[_SearchSource] | None = None) -
         raise AppError(502, "gemini_unavailable", "Gemini could not complete the analysis. Please try again later.") from exc
 
 
-async def check_claim(claim: str) -> FactResult:
-    settings = get_settings()
-    reason = "Gemini is not configured"
-    if settings.gemini_api_key:
-        sources: list[_SearchSource] = []
-        search_note = ""
-        if settings.langsearch_api_key:
-            try:
-                sources = await langsearch_search(claim)
-                if not sources:
-                    search_note = " LangSearch returned no usable results."
-            except AppError:
-                search_note = " LangSearch was unavailable."
+async def _analyze_claim(claim: str, sources: list[_SearchSource], search_note: str = "") -> FactResult:
+    if not get_settings().gemini_api_key:
+        return _heuristic_fallback(claim, "Gemini is not configured")
+    try:
+        raw = await gemini_judge(claim, sources)
+        judgement = _Judgement.model_validate(raw)
+        source_by_id = {source.source_id: source for source in sources}
+        citations: list[FactSource] = []
+        for stance, items in (("supporting", judgement.supporting), ("contradicting", judgement.contradicting)):
+            for item in items:
+                source = source_by_id.get(item.source_id)
+                if source is None:
+                    raise ValueError("Gemini cited an unknown search result")
+                citations.append(FactSource(title=source.title, url=source.url, note=item.note, stance=stance))
+    except AppError as exc:
+        logger.info("using arithmetic fallback after Gemini error: %s", exc.code)
+        reason = "Gemini was unavailable; search results were not evaluated"
+    except (ValidationError, json.JSONDecodeError) as exc:
+        logger.warning("using arithmetic fallback after unusable Gemini response: %s", type(exc).__name__)
+        reason = "Gemini returned an unusable response"
+    except ValueError:
+        logger.warning("using arithmetic fallback after Gemini returned an invalid citation")
+        reason = "Gemini returned an unusable citation"
+    else:
+        confidence = judgement.confidence if judgement.verdict != "insufficient_evidence" else "low"
+        if sources and citations:
+            basis = "Gemini assessed LangSearch results; linked citations were selected from those returned URLs."
+        elif sources:
+            basis = "LangSearch results were supplied to Gemini, but it cited no result."
         else:
-            search_note = " LangSearch is not configured."
-        try:
-            raw = await gemini_judge(claim, sources)
-            judgement = _Judgement.model_validate(raw)
-            source_by_id = {source.source_id: source for source in sources}
-            citations: list[FactSource] = []
-            for stance, items in (("supporting", judgement.supporting), ("contradicting", judgement.contradicting)):
-                for item in items:
-                    source = source_by_id.get(item.source_id)
-                    if source is None:
-                        raise ValueError("Gemini cited an unknown search result")
-                    citations.append(FactSource(title=source.title, url=source.url, note=item.note, stance=stance))
-        except AppError as exc:
-            logger.info("using arithmetic fallback after Gemini error: %s", exc.code)
-            reason = "Gemini was unavailable; search results were not evaluated"
-        except (ValidationError, json.JSONDecodeError) as exc:
-            logger.warning("using arithmetic fallback after unusable Gemini response: %s", type(exc).__name__)
-            reason = "Gemini returned an unusable response"
-        except ValueError:
-            logger.warning("using arithmetic fallback after Gemini returned an invalid citation")
-            reason = "Gemini returned an unusable citation"
-        else:
-            confidence = judgement.confidence if judgement.verdict != "insufficient_evidence" else "low"
-            used_search = bool(sources)
-            if used_search and citations:
-                basis = "Gemini assessed LangSearch results; linked citations were selected from those returned URLs."
-            elif used_search:
-                basis = "LangSearch results were supplied to Gemini, but it cited no result."
-            else:
-                basis = "Gemini model knowledge only; no usable LangSearch results were included." + search_note
-            return FactResult(
-                verdict=judgement.verdict,
-                confidence=confidence,
-                explanation=" ".join(judgement.explanation.split()),
-                analysis_basis=basis,
-                limitations=SEARCH_LIMITATIONS if citations else LIMITATIONS,
-                sources=citations,
-            )
+            basis = "Gemini model knowledge only; no usable LangSearch results were included." + search_note
+        return FactResult(
+            verdict=judgement.verdict,
+            confidence=confidence,
+            explanation=" ".join(judgement.explanation.split()),
+            analysis_basis=basis,
+            limitations=SEARCH_LIMITATIONS if citations else LIMITATIONS,
+            sources=citations,
+        )
 
     return _heuristic_fallback(claim, reason)
+
+
+async def check_claim_with_sources(claim: str, evidence: list[SearchEvidence]) -> FactResult:
+    """Analyze source results delivered by the trusted Vercel server route."""
+    sources = [
+        _SearchSource(source_id=item.source_id, title=item.title, url=str(item.url), text=item.text)
+        for item in evidence
+    ]
+    return await _analyze_claim(claim, sources)
+
+
+async def check_claim(claim: str) -> FactResult:
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        return _heuristic_fallback(claim, "Gemini is not configured")
+    sources: list[_SearchSource] = []
+    search_note = ""
+    if settings.langsearch_api_key:
+        try:
+            sources = await langsearch_search(claim)
+            if not sources:
+                search_note = " LangSearch returned no usable results."
+        except AppError:
+            search_note = " LangSearch was unavailable."
+    else:
+        search_note = " LangSearch is not configured."
+    return await _analyze_claim(claim, sources, search_note)
